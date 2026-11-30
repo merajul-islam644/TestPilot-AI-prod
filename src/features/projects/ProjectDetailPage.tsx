@@ -284,7 +284,9 @@ export function ProjectDetailPage() {
     { id: "tests", label: t("projects.tabTests") },
     // Hardcoded label: the tenant localization store can override the
     // dictionary key — this tab's name is identity, not translatable copy.
-    { id: "summary", label: "Overview" },
+    // "Summary", not "Overview": the sidebar's global Overview names the
+    // cross-project dashboard, and one word must not name two scopes.
+    { id: "summary", label: "Summary" },
     { id: "suites", label: t("projects.tabSuites") },
     { id: "runs", label: t("projects.tabRuns") },
     { id: "issues", label: t("projects.tabIssues") },
@@ -660,7 +662,17 @@ export function ProjectDetailPage() {
                     anywhere (this tab shows what the suite CONTAINS). */}
                 <PlainSpecFiles blocks={blocks} />
               </div>
-            ) : null}
+            ) : (
+              /* The suite is known (registry/binding) but its blocks can't be
+                 parsed in this browser — usually the local runner is off.
+                 Never a blank tab: say what's missing and point at the tab
+                 that can fix it (same pattern as the suites page rows). */
+              <EmptyState
+                action={<button className="secondary-button" onClick={() => setTab("tests")}>{t("suites.openTestsTab")}</button>}
+                description={t("suites.blocksEmptyDesc")}
+                title={t("suites.blocksEmptyTitle")}
+              />
+            )}
           </>
         ) : (
           <EmptyState

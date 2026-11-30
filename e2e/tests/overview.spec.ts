@@ -29,10 +29,6 @@ test.describe("Overview menu", () => {
       await expect(table.getByRole("columnheader", { name: "Passing rate", exact: true })).toBeVisible();
     });
 
-    await test.step("branch-and-runs control strip is present", async () => {
-      await expect(overview.recheckFoldersButton()).toBeVisible();
-    });
-
     await test.step("30 days is the default activity range", async () => {
       await expect(overview.rangeRadio("30 days")).toBeChecked();
     });

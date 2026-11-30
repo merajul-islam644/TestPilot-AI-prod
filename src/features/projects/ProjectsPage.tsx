@@ -60,6 +60,11 @@ export function ProjectsPage() {
         <div className="cards-grid">
           {projects.map((project) => {
             const stat = statsById.get(project.id);
+            // Same truth rule as Overview and Reports: a project with no
+            // completed runs in the window is "no data", not "Critical" —
+            // healthFromRate(0) would otherwise brand a never-run project
+            // as failing.
+            const hasRuns = (stat?.runs ?? 0) > 0;
             const rate = stat?.successRate ?? 0;
             const health = healthFromRate(rate);
             // 12-day pass-rate trend for the tile sparkline.
@@ -84,11 +89,15 @@ export function ProjectsPage() {
                 <div className="project-card-head">
                   <ProjectIcon icon={project.icon} />
                   <span className="project-card-name">{project.name}</span>
-                  <span className={`health-dot ${healthDotClass(health.tone)}`} title={t(health.labelKey)} />
+                  {hasRuns ? <span className={`health-dot ${healthDotClass(health.tone)}`} title={t(health.labelKey)} /> : null}
                 </div>
                 <p className="project-card-desc">{project.description}</p>
                 <div className="project-card-stats">
-                  <span className="project-card-rate">{formatPercent(rate)}</span>
+                  {hasRuns ? (
+                    <span className="project-card-rate">{formatPercent(rate)}</span>
+                  ) : (
+                    <span className="muted">{t("projects.noRunsYet")}</span>
+                  )}
                   <span className="muted">{`${stat?.runs ?? 0} ${t("projects.runsLabel")}`}</span>
                   <span className="muted">{`${derivedSuiteForProject(project.id) ? 1 : 0} ${t("projects.suitesLabel")}`}</span>
                 </div>

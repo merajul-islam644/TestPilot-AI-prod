@@ -1,14 +1,16 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, CircleX, FileCode2, Search } from "lucide-react";
+import { ChevronDown, CircleX, FileCode2, Play, Search } from "lucide-react";
 import { projects } from "../../lib/demo/data";
 import type { Run, RunStatus } from "../../lib/demo/data";
 import { formatRelative } from "../../lib/format";
 import { cancelRun, useDemoState } from "../../lib/demo/store";
 import { useT } from "../../lib/i18n/LocalizationProvider";
+import { useShell } from "../../app/layout/ShellContext";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { PageHeader } from "../../shared/ui/PageHeader";
 import { Select } from "../../shared/ui/select";
 import { useIsDataViewer } from "../access/useDataViewer";
+import { GlobalBranchSwitcher } from "../overview/GlobalBranchSwitcher";
 import { RUN_STATUS_KEYS, useRunStatsColumns } from "./runColumns";
 import { RunInlineRow } from "./RunInlineRow";
 import type { Column } from "../../shared/ui/DataTable";
@@ -17,6 +19,7 @@ export function RunsPage() {
   const { runs, caseResults } = useDemoState();
   const { t } = useT();
   const viewer = useIsDataViewer();
+  const { openNewRun } = useShell();
   const [projectFilter, setProjectFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<RunStatus | "">("");
   const [query, setQuery] = useState("");
@@ -94,8 +97,22 @@ export function RunsPage() {
         </div>
       </div>
 
+      {/* The batch run controller lives HERE, not on the Overview: it
+          operates runs (run all projects, cancel, skip, branch checkout),
+          so it sits on the board where runs are watched and filtered.
+          Self-contained — module-level queue store, viewer gating inside. */}
+      <GlobalBranchSwitcher />
+
       {filtered.length === 0 && !hasFilters ? (
-        <EmptyState description={t("runs.subtitle")} title={t("runs.empty")} />
+        <EmptyState
+          action={viewer ? undefined : (
+            <button className="secondary-button" onClick={() => openNewRun()} type="button">
+              <Play size={15} /> {t("overview.newRun")}
+            </button>
+          )}
+          description={t("runs.subtitle")}
+          title={t("runs.emptyTitle")}
+        />
       ) : filtered.length === 0 ? (
         <EmptyState description={t("common.notFound")} title={t("runs.empty")} />
       ) : (

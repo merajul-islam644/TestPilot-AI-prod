@@ -22,8 +22,4 @@ export class OverviewPage extends BasePage {
   recentRunsTable(): Locator {
     return this.main.getByRole("table");
   }
-
-  recheckFoldersButton(): Locator {
-    return this.main.getByRole("button", { name: "Re-check folders" });
-  }
 }

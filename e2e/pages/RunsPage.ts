@@ -22,6 +22,11 @@ export class RunsPage extends BasePage {
     return this.page.getByRole("option", { name });
   }
 
+  /** The branch/batch-run controller mounts on the runs board, not Overview. */
+  recheckFoldersButton(): Locator {
+    return this.main.getByRole("button", { name: "Re-check folders" });
+  }
+
   /** Runs appear as a table once any exist; until then an empty state shows. */
   async expectListOrEmptyState(): Promise<void> {
     await expect(this.runsTable.or(this.emptyState).first()).toBeVisible();

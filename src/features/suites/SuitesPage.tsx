@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, FileCode2, Search } from "lucide-react";
+import { ChevronDown, FileCode2, Rocket, Search } from "lucide-react";
 import { useRoute } from "../../app/router/routes";
 import { PLAYWRIGHT_SUITE_ID_PREFIX, derivedSuiteForProject, projects } from "../../lib/demo/data";
 import type { Project, Suite } from "../../lib/demo/data";
@@ -10,6 +10,7 @@ import { EmptyState } from "../../shared/ui/EmptyState";
 import { PageHeader } from "../../shared/ui/PageHeader";
 import { Select } from "../../shared/ui/select";
 import { PlainSpecFiles } from "./SuiteDetailView";
+import { BootstrapModal } from "./BootstrapModal";
 import { useWorkspaceInfo, useWorkspaceInfos } from "../../shared/workspaceRegistry";
 import { useWorkspaceBinding } from "../../shared/useWorkspaceBinding";
 import { readSavedRoot } from "../workbench/data/useTestWorkspace";
@@ -25,6 +26,9 @@ export function SuitesPage() {
   useWorkspaceInfos();
   const [query, setQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("");
+  // Suite bootstrap (agent hand-off prompt) lives with the suites it
+  // prepares — moved here from the Overview header, its only home before.
+  const [bootstrapOpen, setBootstrapOpen] = useState(false);
 
   // The list presents PROJECTS, not suites: one collapsible row per project
   // whose workspace opened (one derived "Playwright tests" suite each).
@@ -46,7 +50,15 @@ export function SuitesPage() {
 
   return (
     <section>
-      <PageHeader subtitle={t("suites.subtitle")} title={t("suites.title")} />
+      <PageHeader
+        actions={(
+          <button className="secondary-button" onClick={() => setBootstrapOpen(true)} type="button">
+            <Rocket size={15} /> {t("suites.bootstrapButton")}
+          </button>
+        )}
+        subtitle={t("suites.subtitle")}
+        title={t("suites.title")}
+      />
 
       <div className="toolbar">
         <label className="search-box">
@@ -81,6 +93,7 @@ export function SuitesPage() {
           ))}
         </div>
       )}
+      {bootstrapOpen ? <BootstrapModal onClose={() => setBootstrapOpen(false)} /> : null}
     </section>
   );
 }

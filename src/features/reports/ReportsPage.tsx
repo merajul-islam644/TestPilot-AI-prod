@@ -8,6 +8,7 @@ import { BarList } from "../../shared/charts/BarList";
 import { ChartCard } from "../../shared/charts/ChartCard";
 import { ColumnChart } from "../../shared/charts/ColumnChart";
 import { LineChart } from "../../shared/charts/LineChart";
+import { EmptyState } from "../../shared/ui/EmptyState";
 import { PageHeader } from "../../shared/ui/PageHeader";
 import { Segmented } from "../../shared/ui/Segmented";
 import type { SegmentOption } from "../../shared/ui/Segmented";
@@ -38,6 +39,11 @@ export function ReportsPage() {
   // day, so the headline number didn't describe the actual tests.
   const windowTotals = activity.reduce((acc, day) => ({ passed: acc.passed + day.passed, tested: acc.tested + day.passed + day.failed }), { passed: 0, tested: 0 });
   const avgPassRate = windowTotals.tested > 0 ? (windowTotals.passed / windowTotals.tested) * 100 : undefined;
+  // Same completion rule as every other analytics surface: with no finished
+  // runs in the window, the trend line and project list render their empty
+  // states — a blank card body next to sibling charts with axes reads as a
+  // rendering bug.
+  const hasCompleted = activity.some((day) => day.passed + day.failed > 0);
 
   return (
     <section>
@@ -57,11 +63,18 @@ export function ReportsPage() {
           }}
           title={t("reports.passRate.title")}
         >
-          <LineChart
-            ariaLabel={t("reports.passRate.title")}
-            points={passRate}
-            seriesLabel={t("reports.passRate.series")}
-          />
+          {hasCompleted ? (
+            <LineChart
+              ariaLabel={t("reports.passRate.title")}
+              points={passRate}
+              seriesLabel={t("reports.passRate.series")}
+            />
+          ) : (
+            <EmptyState
+              description={t("overview.activity.emptyDesc")}
+              title={t("overview.activity.emptyTitle")}
+            />
+          )}
         </ChartCard>
 
         <ChartCard
@@ -104,13 +117,17 @@ export function ReportsPage() {
           }}
           title={t("reports.projects.title")}
         >
-          <BarList
-            rows={projectStats.map((stat) => ({
-              display: formatPercent(stat.successRate),
-              label: projectById(stat.projectId)?.name ?? stat.projectId,
-              value: stat.successRate
-            }))}
-          />
+          {projectStats.length > 0 ? (
+            <BarList
+              rows={projectStats.map((stat) => ({
+                display: formatPercent(stat.successRate),
+                label: projectById(stat.projectId)?.name ?? stat.projectId,
+                value: stat.successRate
+              }))}
+            />
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>{t("reports.projectsEmpty")}</p>
+          )}
         </ChartCard>
 
         <div className="panel" style={{ gridColumn: "1 / -1" }}>

@@ -2,7 +2,7 @@ import { FlaskConical, PanelLeft } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import { primaryNavItems, secondaryNavItems } from "./navItems";
+import { primaryNavItems, navSectionForPath, secondaryNavItems } from "./navItems";
 import { NotificationsMenu } from "./NotificationsMenu";
 import { OrgSwitcher } from "./OrgSwitcher";
 import { SidebarUser } from "./SidebarUser";
@@ -86,6 +86,16 @@ export function AppShell({ activePath, children, onNavigate }: { activePath: str
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Per-page document title: browser tabs and history read "<Section> ·
+  // TestPilot" instead of the brand alone. Detail routes (e.g. /runs/:id)
+  // take their section's label; /profile has no nav item of its own; the
+  // brand alone covers everything else.
+  useEffect(() => {
+    const section = navSectionForPath(activePath);
+    const label = section ? t(section.labelKey) : activePath === "/profile" ? t("nav.profile") : "";
+    document.title = label ? `${label} · ${APP_NAME}` : APP_NAME;
+  }, [activePath, t]);
 
   const shell = useMemo(() => ({
     openNewRun: () => setNewRunOpen(true),

@@ -15,6 +15,10 @@ test.describe("Test runs menu", () => {
       await expect(runs.statusFilter).toBeVisible();
     });
 
+    await test.step("branch-and-runs control strip is present", async () => {
+      await expect(runs.recheckFoldersButton()).toBeVisible();
+    });
+
     await test.step("runs render as a table or the filtered-empty state", async () => {
       await runs.expectListOrEmptyState();
     });
