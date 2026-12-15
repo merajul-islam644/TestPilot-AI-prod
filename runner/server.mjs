@@ -2235,13 +2235,27 @@ const peerOnPort = await (async () => {
   }
 })();
 
+// Every early-exit path must end with a message the user can actually READ:
+// a cmd window that closes on process exit would flash it away unseen. The
+// pause only waits on a real console (TTY); piped/CI stdin falls back to a
+// bounded delay so automation never hangs.
+const waitEnter = async () => {
+  if (!process.stdin.isTTY) {
+    await new Promise((r) => setTimeout(r, 8000));
+    return;
+  }
+  console.log("\n[TestPilot] Press ENTER to close this window…");
+  await new Promise((r) => process.stdin.once("data", r));
+};
+
 if (peerOnPort) {
   if (peerOnPort.isTestPilot) {
     console.log(`[TestPilot] A server is ALREADY running on localhost:${PORT} (version ${peerOnPort.version}).`);
-    console.log("[TestPilot] Nothing was started — the running server is untouched, and closing this window is safe.");
+    console.log("[TestPilot] Nothing was started — the running server is untouched.");
   } else {
     console.log(`[TestPilot] Port ${PORT} is taken by another program — start with PORT=<free-port> instead.`);
   }
+  await waitEnter();
   process.exit(0);
 }
 
