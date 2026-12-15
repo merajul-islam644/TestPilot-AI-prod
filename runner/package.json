@@ -1,6 +1,6 @@
 {
   "name": "testpilot-runner",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "TestPilot AI local runner — executes Playwright specs from the TestPilot app on the user's own machine (run bridge + workbench file/terminal service on localhost:9090).",
   "type": "module",
   "bin": {
@@ -28,6 +28,8 @@
     "@playwright/test": "^1.64.1",
     "express": "^5.3.0",
     "node-pty": "^1.0.0",
+    "playwright-core": "^1.64.1",
+    "typescript": "^5.9.3",
     "ws": "^8.22.0"
   }
 }

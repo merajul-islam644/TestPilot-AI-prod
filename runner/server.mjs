@@ -6,7 +6,7 @@ import express from "express";
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { copyFile, mkdtemp, mkdir, readdir, readFile, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
@@ -22,6 +22,9 @@ import { registerTerminal } from "./terminal-pty.mjs";
 
 const execFileAsync = promisify(execFile);
 const RUNNER_ROOT = path.dirname(fileURLToPath(import.meta.url));
+// /health reports the version FROM package.json — a hardcoded number always
+// drifts the moment the package version bumps (it sat at 0.1.0 through 0.1.2).
+const RUNNER_VERSION = JSON.parse(readFileSync(path.join(RUNNER_ROOT, "package.json"), "utf8")).version ?? "0.0.0";
 const PLAYWRIGHT_CLI = path.join(RUNNER_ROOT, "node_modules", "@playwright", "test", "cli.js");
 const PORT = Number(process.env.PORT || 9090);
 
@@ -515,7 +518,7 @@ app.post("/list", async (req, res) => {
 });
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, runner: "testpilot-runner", version: "0.1.0", busy: activeRuns > 0 });
+  res.json({ ok: true, runner: "testpilot-runner", version: RUNNER_VERSION, busy: activeRuns > 0 });
 });
 
 // Live progress of the in-flight run (null when idle). Read-only and cheap —
