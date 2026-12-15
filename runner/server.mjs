@@ -4,6 +4,7 @@
 // every `import` line dies with "command not found"). Windows ignores it.
 import express from "express";
 import { execFile, spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import { copyFile, mkdtemp, mkdir, readdir, readFile, realpath, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync } from "node:fs";
@@ -25,7 +26,19 @@ const RUNNER_ROOT = path.dirname(fileURLToPath(import.meta.url));
 // /health reports the version FROM package.json — a hardcoded number always
 // drifts the moment the package version bumps (it sat at 0.1.0 through 0.1.2).
 const RUNNER_VERSION = JSON.parse(readFileSync(path.join(RUNNER_ROOT, "package.json"), "utf8")).version ?? "0.0.0";
-const PLAYWRIGHT_CLI = path.join(RUNNER_ROOT, "node_modules", "@playwright", "test", "cli.js");
+// Resolve @playwright/test's cli.js through Node's own resolver — a hardcoded
+// node_modules path only fits the dev layout (runner/node_modules/...). Under
+// npx the tree is flat (_npx/<hash>/node_modules/@playwright/test) and the
+// hardcoded path made the bootstrap child crash with MODULE_NOT_FOUND, so
+// browsers never installed for package users (seen live 2026-12-16).
+const PLAYWRIGHT_CLI = (() => {
+  try {
+    const requireFromRunner = createRequire(path.join(RUNNER_ROOT, "package.json"));
+    return path.join(path.dirname(requireFromRunner.resolve("@playwright/test/package.json")), "cli.js");
+  } catch {
+    return path.join(RUNNER_ROOT, "node_modules", "@playwright", "test", "cli.js");
+  }
+})();
 const PORT = Number(process.env.PORT || 9090);
 
 // --detach: re-spawn this server fully detached and let the caller's
@@ -74,6 +87,49 @@ if (process.argv.includes("--detach")) {
       }
     }, 500);
   });
+  process.exit(0);
+}
+
+// Duplicate-start check runs BEFORE the browser bootstrap: a rerun that will
+// exit with "already running" must not kick off a Chromium download attempt.
+// Friendly duplicate-start handling: rerunning npx while a detached (or any
+// other) server already owns the port must not die with a raw EADDRINUSE
+// stack trace and a silent flashing window. Ask /health first — a TestPilot
+// peer says so plainly; anything else on the port says that instead. A listen
+// error is still caught near app.listen as the backstop for the tiny race
+// in between.
+const peerOnPort = await (async () => {
+  try {
+    const res = await fetch(`http://localhost:${PORT}/health`, { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return null;
+    const body = await res.json().catch(() => null);
+    return { version: typeof body?.version === "string" ? body.version : "unknown", isTestPilot: body?.runner === "testpilot-runner" };
+  } catch {
+    return null;
+  }
+})();
+
+// Every early-exit path must end with a message the user can actually READ:
+// a cmd window that closes on process exit would flash it away unseen. The
+// pause only waits on a real console (TTY); piped/CI stdin falls back to a
+// bounded delay so automation never hangs.
+const waitEnter = async () => {
+  if (!process.stdin.isTTY) {
+    await new Promise((r) => setTimeout(r, 8000));
+    return;
+  }
+  console.log("\n[TestPilot] Press ENTER to close this window…");
+  await new Promise((r) => process.stdin.once("data", r));
+};
+
+if (peerOnPort) {
+  if (peerOnPort.isTestPilot) {
+    console.log(`[TestPilot] A server is ALREADY running on localhost:${PORT} (version ${peerOnPort.version}).`);
+    console.log("[TestPilot] Nothing was started — the running server is untouched.");
+  } else {
+    console.log(`[TestPilot] Port ${PORT} is taken by another program — start with PORT=<free-port> instead.`);
+  }
+  await waitEnter();
   process.exit(0);
 }
 
@@ -2217,46 +2273,6 @@ function collectSteps(steps, depth = 0, out = []) {
     collectSteps(step.steps, depth + 1, out);
   }
   return out;
-}
-
-// Friendly duplicate-start handling: rerunning npx while a detached (or any
-// other) server already owns the port must not die with a raw EADDRINUSE
-// stack trace and a silent flashing window. Ask /health first — a TestPilot
-// peer says so plainly; anything else on the port says that instead. A listen
-// error is still caught below as the backstop for the tiny race in between.
-const peerOnPort = await (async () => {
-  try {
-    const res = await fetch(`http://localhost:${PORT}/health`, { signal: AbortSignal.timeout(1500) });
-    if (!res.ok) return null;
-    const body = await res.json().catch(() => null);
-    return { version: typeof body?.version === "string" ? body.version : "unknown", isTestPilot: body?.runner === "testpilot-runner" };
-  } catch {
-    return null;
-  }
-})();
-
-// Every early-exit path must end with a message the user can actually READ:
-// a cmd window that closes on process exit would flash it away unseen. The
-// pause only waits on a real console (TTY); piped/CI stdin falls back to a
-// bounded delay so automation never hangs.
-const waitEnter = async () => {
-  if (!process.stdin.isTTY) {
-    await new Promise((r) => setTimeout(r, 8000));
-    return;
-  }
-  console.log("\n[TestPilot] Press ENTER to close this window…");
-  await new Promise((r) => process.stdin.once("data", r));
-};
-
-if (peerOnPort) {
-  if (peerOnPort.isTestPilot) {
-    console.log(`[TestPilot] A server is ALREADY running on localhost:${PORT} (version ${peerOnPort.version}).`);
-    console.log("[TestPilot] Nothing was started — the running server is untouched.");
-  } else {
-    console.log(`[TestPilot] Port ${PORT} is taken by another program — start with PORT=<free-port> instead.`);
-  }
-  await waitEnter();
-  process.exit(0);
 }
 
 const server = app.listen(PORT, () => {
