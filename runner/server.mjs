@@ -1,3 +1,7 @@
+#!/usr/bin/env node
+// The shebang is what makes macOS/Linux able to run the npm bin directly
+// (npx symlinks this file; without it the shell tries to execute JS and
+// every `import` line dies with "command not found"). Windows ignores it.
 import express from "express";
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
