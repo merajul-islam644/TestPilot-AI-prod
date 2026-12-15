@@ -28,6 +28,55 @@ const RUNNER_VERSION = JSON.parse(readFileSync(path.join(RUNNER_ROOT, "package.j
 const PLAYWRIGHT_CLI = path.join(RUNNER_ROOT, "node_modules", "@playwright", "test", "cli.js");
 const PORT = Number(process.env.PORT || 9090);
 
+// --detach: re-spawn this server fully detached and let the caller's
+// terminal close. A foreground `npx testpilot-runner` pins the server to
+// that window — closing it kills the server — which is exactly wrong for
+// a machine agent. Mirrors start-detached.mjs: if something already
+// serves the port, say so and leave; otherwise spawn detached, wait for
+// its first /health, then exit. The child survives the parent terminal.
+if (process.argv.includes("--detach")) {
+  let running = false;
+  try {
+    const res = await fetch(`http://localhost:${PORT}/health`, { signal: AbortSignal.timeout(1500) });
+    running = res.ok;
+  } catch {
+    running = false;
+  }
+  if (running) {
+    console.log(`[TestPilot] A server is already running on port ${PORT} — nothing to do.`);
+    process.exit(0);
+  }
+  await new Promise((resolve) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
+      cwd: RUNNER_ROOT,
+      detached: true, // survives this terminal's exit
+      stdio: "ignore",
+      env: process.env
+    });
+    child.unref();
+    // Give the health endpoint a moment so the user sees confirmation
+    // before the window closes.
+    const deadline = Date.now() + 5000;
+    const poll = setInterval(async () => {
+      try {
+        const res = await fetch(`http://localhost:${PORT}/health`, { signal: AbortSignal.timeout(1000) });
+        if (res.ok) {
+          clearInterval(poll);
+          console.log("[TestPilot] Server is running in the background (localhost:" + PORT + ") — this window can close.");
+          resolve();
+        }
+      } catch {
+        if (Date.now() > deadline) {
+          clearInterval(poll);
+          console.warn("[TestPilot] Background server did not answer within 5s — check `npx testpilot-runner` in the foreground.");
+          resolve();
+        }
+      }
+    }, 500);
+  });
+  process.exit(0);
+}
+
 // First-run browser bootstrap: the published npm package ships NO browsers,
 // and a fresh machine has none — the specs run on Playwright's bundled
 // Chromium (buildConfig's devices), so download it once (~130 MB) on the
