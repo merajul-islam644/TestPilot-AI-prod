@@ -2219,9 +2219,48 @@ function collectSteps(steps, depth = 0, out = []) {
   return out;
 }
 
+// Friendly duplicate-start handling: rerunning npx while a detached (or any
+// other) server already owns the port must not die with a raw EADDRINUSE
+// stack trace and a silent flashing window. Ask /health first — a TestPilot
+// peer says so plainly; anything else on the port says that instead. A listen
+// error is still caught below as the backstop for the tiny race in between.
+const peerOnPort = await (async () => {
+  try {
+    const res = await fetch(`http://localhost:${PORT}/health`, { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return null;
+    const body = await res.json().catch(() => null);
+    return { version: typeof body?.version === "string" ? body.version : "unknown", isTestPilot: body?.runner === "testpilot-runner" };
+  } catch {
+    return null;
+  }
+})();
+
+if (peerOnPort) {
+  if (peerOnPort.isTestPilot) {
+    console.log(`[TestPilot] A server is ALREADY running on localhost:${PORT} (version ${peerOnPort.version}).`);
+    console.log("[TestPilot] Nothing was started — the running server is untouched, and closing this window is safe.");
+  } else {
+    console.log(`[TestPilot] Port ${PORT} is taken by another program — start with PORT=<free-port> instead.`);
+  }
+  process.exit(0);
+}
+
 const server = app.listen(PORT, () => {
-  console.log(`[testpilot-runner] listening on http://localhost:${PORT}`);
+  console.log(`[TestPilot] Server started (version ${RUNNER_VERSION}) on http://localhost:${PORT} — keep this window open, or stop with Ctrl+C.`);
   void registerProtocolHandler();
+});
+
+// Backstop for the race between the /health check above and the bind: the
+// classic EADDRINUSE crash printed a bare stack trace and the window
+// flashed shut with no explanation — this is the readable version.
+server.on("error", (err) => {
+  if (err && err.code === "EADDRINUSE") {
+    console.log(`[TestPilot] Port ${PORT} was taken just now — another server instance is likely running.`);
+    console.log("[TestPilot] Nothing was started. Close this window whenever you like.");
+    process.exit(0);
+  }
+  console.error("[TestPilot] Server error:", err && err.message ? err.message : err);
+  process.exit(1);
 });
 
 // Terminal panel: a real PTY (node-pty) streamed to xterm.js over the
