@@ -160,9 +160,11 @@ function b64Encode(s: string): string {
   }
 }
 
-/** The one-liner that starts the agent on any machine (npm installs it
- *  straight from the public repo — no clone, no checkout). */
-const CONNECT_COMMAND = "npx -y github:merajul-islam644/TestPilot-AI-prod#path:runner";
+/** The one-liner that starts the agent on any machine — the published npm
+ *  package (runner code ONLY, never the repo). A github:...#path: URL is
+ *  NOT an option: npm ignores #path: subpaths and would resolve the repo
+ *  root package, which has no bin (verified live 2026-12-15). */
+const CONNECT_COMMAND = "npx -y testpilot-runner@latest";
 
 /** The terminal tab's offline state — an onboarding card, not an error:
  *  a website can never open a shell by itself, so the card hands the

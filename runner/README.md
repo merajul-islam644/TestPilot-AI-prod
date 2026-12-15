@@ -7,10 +7,18 @@ runs it, and returns a compact result set shaped like the app's `CaseResult`.
 
 ## Run it
 
+End users (one line — Chromium auto-downloads on the first start):
+
+```
+npx -y testpilot-runner@latest    # http://localhost:9090
+```
+
+Development (this repo):
+
 ```
 npm install
-npx playwright install chromium
-npm start          # http://localhost:9090
+npx playwright install chromium   # optional — the server does it on first start
+npm start                         # http://localhost:9090
 ```
 
 ## API

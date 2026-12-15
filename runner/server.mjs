@@ -21,6 +21,30 @@ const RUNNER_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PLAYWRIGHT_CLI = path.join(RUNNER_ROOT, "node_modules", "@playwright", "test", "cli.js");
 const PORT = Number(process.env.PORT || 9090);
 
+// First-run browser bootstrap: the published npm package ships NO browsers,
+// and a fresh machine has none — the specs run on Playwright's bundled
+// Chromium (buildConfig's devices), so download it once (~130 MB) on the
+// first start. /run awaits this, so a dispatch fired mid-download simply
+// waits its turn instead of failing with Playwright's install hint.
+const browserReady = (async () => {
+  try {
+    const { chromium } = await import("playwright-core");
+    const exePath = chromium.executablePath();
+    if (!exePath || existsSync(exePath)) return;
+    console.log("[TestPilot] Chromium not found — downloading it once (~130 MB), first run only…");
+    await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [PLAYWRIGHT_CLI, "install", "chromium"], { stdio: "inherit" });
+      child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`playwright install chromium exited with ${code}`))));
+      child.on("error", reject);
+    });
+    console.log("[TestPilot] Chromium ready — runs can start.");
+  } catch (error) {
+    // No way to check (playwright-core missing, odd layout) — behave exactly
+    // as before: the run itself surfaces Playwright's own install hint.
+    console.warn("[TestPilot] Browser bootstrap skipped:", String(error?.message || error).slice(0, 200));
+  }
+})();
+
 // The in-line progress reporter, materialized into every temp project and
 // wired as a second Playwright reporter. It writes ONE JSON line per
 // lifecycle event to stdout; the spawn block parses those lines live into
@@ -1702,6 +1726,10 @@ app.post("/run", async (req, res) => {
       return;
     }
   }
+
+  // A first-run Chromium download may still be in flight — wait it out
+  // here, after input validation, so the run waits instead of failing.
+  await browserReady;
 
   activeRuns += 1;
   const startedAt = Date.now();
